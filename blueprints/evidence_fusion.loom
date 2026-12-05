@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "id": "evidence_fusion_v1",
+  "name": "Evidence Fusion 证据融合 · Paper-live",
+  "nodes": [
+    { "id": "feed", "type": "candle_feed", "params": { "inst": "BTC-USDT-SWAP", "bar": "1m" } },
+    { "id": "quality", "type": "candle_quality", "params": {} },
+    { "id": "ema_fast", "type": "ema", "params": { "period": 18 } },
+    { "id": "ema_slow", "type": "ema", "params": { "period": 72 } },
+    { "id": "atr", "type": "atr", "params": { "period": 14 } },
+    { "id": "roc", "type": "rate_of_change", "params": { "period": 20 } },
+    { "id": "macd", "type": "macd", "params": { "fast": 12, "slow": 26, "signal": 9 } },
+    { "id": "adx", "type": "adx", "params": { "period": 14 } },
+    { "id": "donchian", "type": "donchian_channel", "params": { "period": 55 } },
+    { "id": "volume_z", "type": "volume_zscore", "params": { "period": 20 } },
+    { "id": "vol_short", "type": "realized_volatility", "params": { "period": 16 } },
+    { "id": "vol_long", "type": "realized_volatility", "params": { "period": 96 } },
+    { "id": "vol_ratio", "type": "volatility_ratio", "params": { "floor": 1e-12 } },
+    { "id": "regime", "type": "regime_score", "params": { "full_strength_adx": 50.0 } },
+    { "id": "trend_vote", "type": "trend_evidence_signal", "params": { "min_adx": 18.0, "atr_mult": 2.5 } },
+    { "id": "momentum_vote", "type": "momentum_evidence_signal", "params": { "min_abs_roc": 0.003, "atr_mult": 2.5 } },
+    { "id": "breakout_vote", "type": "breakout_evidence_signal", "params": { "min_volume_z": 0.0, "atr_mult": 2.5 } },
+    { "id": "consensus", "type": "signal_consensus", "params": { "min_votes": 2 } },
+    { "id": "quorum", "type": "evidence_quorum", "params": { "min_confidence": 0.66 } },
+    { "id": "vol_veto", "type": "volatility_veto", "params": { "max_ratio": 1.8, "require_ready": true } },
+    { "id": "sizer", "type": "position_sizer", "params": { "risk_pct": 0.005, "mode": "risk" } },
+    { "id": "risk", "type": "risk_gate", "params": { "max_qty": 0, "max_leverage": 1.0, "require_stop": true } },
+    { "id": "exec", "type": "execute_order", "params": {} },
+    { "id": "kill", "type": "kill_switch", "params": { "max_drawdown_pct": 0.1 } }
+  ],
+  "edges": [
+    { "from": "feed.out", "to": "quality.candle" },
+    { "from": "feed.out", "to": "ema_fast.candle" },
+    { "from": "feed.out", "to": "ema_slow.candle" },
+    { "from": "feed.out", "to": "atr.candle" },
+    { "from": "feed.out", "to": "roc.candle" },
+    { "from": "feed.out", "to": "macd.candle" },
+    { "from": "feed.out", "to": "adx.candle" },
+    { "from": "feed.out", "to": "donchian.candle" },
+    { "from": "feed.out", "to": "volume_z.candle" },
+    { "from": "feed.out", "to": "vol_short.candle" },
+    { "from": "feed.out", "to": "vol_long.candle" },
+    { "from": "vol_short.value", "to": "vol_ratio.short" },
+    { "from": "vol_long.value", "to": "vol_ratio.long" },
+    { "from": "ema_fast.value", "to": "regime.fast" },
+    { "from": "ema_slow.value", "to": "regime.slow" },
+    { "from": "adx.value", "to": "regime.adx" },
+    { "from": "feed.out", "to": "trend_vote.candle" },
+    { "from": "ema_fast.value", "to": "trend_vote.fast" },
+    { "from": "ema_slow.value", "to": "trend_vote.slow" },
+    { "from": "adx.value", "to": "trend_vote.adx" },
+    { "from": "atr.value", "to": "trend_vote.atr" },
+    { "from": "feed.out", "to": "momentum_vote.candle" },
+    { "from": "roc.value", "to": "momentum_vote.roc" },
+    { "from": "macd.histogram", "to": "momentum_vote.macd_hist" },
+    { "from": "atr.value", "to": "momentum_vote.atr" },
+    { "from": "feed.out", "to": "breakout_vote.candle" },
+    { "from": "donchian.upper", "to": "breakout_vote.upper" },
+    { "from": "donchian.lower", "to": "breakout_vote.lower" },
+    { "from": "volume_z.value", "to": "breakout_vote.volume_z" },
+    { "from": "atr.value", "to": "breakout_vote.atr" },
+    { "from": "trend_vote.signal", "to": "consensus.trend" },
+    { "from": "momentum_vote.signal", "to": "consensus.momentum" },
+    { "from": "breakout_vote.signal", "to": "consensus.breakout" },
+    { "from": "regime.trend_score", "to": "consensus.regime_score" },
+    { "from": "consensus.signal", "to": "quorum.signal" },
+    { "from": "quality.valid", "to": "quorum.data_valid" },
+    { "from": "adx.value", "to": "quorum.adx" },
+    { "from": "roc.value", "to": "quorum.roc" },
+    { "from": "vol_ratio.value", "to": "quorum.volatility_ratio" },
+    { "from": "volume_z.value", "to": "quorum.volume_z" },
+    { "from": "quorum.signal", "to": "vol_veto.signal" },
+    { "from": "vol_ratio.value", "to": "vol_veto.ratio" },
+    { "from": "vol_veto.signal", "to": "sizer.signal" },
+    { "from": "feed.out", "to": "sizer.candle" },
+    { "from": "sizer.sized", "to": "risk.signal" },
+    { "from": "risk.stamped", "to": "exec.signal" },
+    { "from": "feed.out", "to": "kill.candle" }
+  ],
+  "meta": {
+    "preset": true,
+    "paper_live_only": true,
+    "basis_status": "research_hypothesis_not_validated_edge",
+    "description_zh": "24 节点、三路独立证据、双层否决与完整回放证据的 Paper-live 研究蓝图。",
+    "description_en": "A 24-node Paper-live research blueprint with three independent evidence branches, two veto layers, and replayable proof.",
+    "research_question": {
+      "zh": "在同一时间窗内，趋势、收益动量与前序通道突破至少两路一致，且数据与波动门槛均通过时，是否形成可复现的 Paper-live 行为？",
+      "en": "Does a reproducible Paper-live behavior emerge when at least two of trend, return momentum, and prior-channel breakout agree while data and volatility gates pass?"
+    },
+    "evidence_basis": [
+      {
+        "title": "Time series momentum",
+        "authors": "Moskowitz, Ooi & Pedersen (2012)",
+        "url": "https://pages.stern.nyu.edu/~lpederse/papers/TimeSeriesMomentum.pdf",
+        "supports": "Tests own-return continuation across liquid futures; motivates independent trend and momentum hypotheses.",
+        "limitation": "The paper studies much longer horizons and diversified futures, not one-minute crypto bars."
+      },
+      {
+        "title": "Time series momentum: Is it there?",
+        "authors": "Huang, Li, Wang & Zhou (2020)",
+        "url": "https://doi.org/10.1016/j.jfineco.2019.08.004",
+        "supports": "Provides direct counterevidence: asset-level in- and out-of-sample predictability may be weak.",
+        "limitation": "It critiques 12-month-to-one-month predictability rather than this blueprint's intraday thresholds."
+      },
+      {
+        "title": "Volatility-Managed Portfolios",
+        "authors": "Moreira & Muir (2017)",
+        "url": "https://www.nber.org/papers/w22208",
+        "supports": "Motivates reducing new risk when recent volatility rises relative to its baseline.",
+        "limitation": "This blueprint uses a transparent veto ratio, not the paper's portfolio construction and not a claim of alpha."
+      },
+      {
+        "title": "The Deflated Sharpe Ratio",
+        "authors": "Bailey & López de Prado (2014)",
+        "url": "https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf",
+        "supports": "Requires treating parameter search and selected backtests as multiple-testing evidence, not proof.",
+        "limitation": "AlphaLoom records the blueprint and trial evidence; this preset does not itself compute DSR."
+      }
+    ],
+    "limitations": [
+      "All indicator periods and thresholds are testable operational hypotheses, not universal constants.",
+      "Published evidence cited here does not establish an edge for BTC-USDT-SWAP or one-minute bars.",
+      "Backtest results require out-of-sample, cost, slippage, stability, and multiple-testing review.",
+      "Paper-live only. No exchange account is connected and no investment advice or return promise is implied."
+    ],
+    "positions": {
+      "feed": { "x": 40, "y": 420 },
+      "quality": { "x": 330, "y": 20 },
+      "ema_fast": { "x": 330, "y": 150 },
+      "ema_slow": { "x": 330, "y": 280 },
+      "atr": { "x": 330, "y": 410 },
+      "roc": { "x": 330, "y": 540 },
+      "macd": { "x": 330, "y": 670 },
+      "adx": { "x": 330, "y": 800 },
+      "donchian": { "x": 330, "y": 930 },
+      "volume_z": { "x": 330, "y": 1060 },
+      "vol_short": { "x": 330, "y": 1190 },
+      "vol_long": { "x": 330, "y": 1320 },
+      "vol_ratio": { "x": 650, "y": 1240 },
+      "regime": { "x": 650, "y": 240 },
+      "trend_vote": { "x": 920, "y": 260 },
+      "momentum_vote": { "x": 920, "y": 560 },
+      "breakout_vote": { "x": 920, "y": 860 },
+      "consensus": { "x": 1210, "y": 560 },
+      "quorum": { "x": 1500, "y": 560 },
+      "vol_veto": { "x": 1790, "y": 560 },
+      "sizer": { "x": 2080, "y": 560 },
+      "risk": { "x": 2370, "y": 560 },
+      "exec": { "x": 2660, "y": 560 },
+      "kill": { "x": 2370, "y": 920 }
+    },
+    "gateProtocol": {
+      "title": { "zh": "证据融合清算协议", "en": "Evidence Fusion Clearing Protocol" },
+      "subtitle": {
+        "zh": "复杂度来自独立证据、显式否决和可回放记录，而不是黑箱或节点堆砌。",
+        "en": "Complexity comes from independent evidence, explicit vetoes, and replayable records—not a black box."
+      },
+      "evidence": {
+        "zh": "K线完整性 + 趋势 + 收益动量 + 前序通道突破 + 相对波动压力",
+        "en": "candle integrity + trend + return momentum + prior-channel breakout + relative volatility pressure"
+      },
+      "steps": [
+        {
+          "id": "inputs",
+          "tone": "data",
+          "eyebrow": { "zh": "输入", "en": "Inputs" },
+          "title": { "zh": "先验证数据，再计算证据", "en": "Validate data before computing evidence" },
+          "body": { "zh": "同一根 K 线派生全部指标；完整性结果会进入证据门。", "en": "Every measurement derives from the same candle; integrity travels into the evidence gate." },
+          "nodes": ["feed", "quality", "ema_fast", "ema_slow", "atr", "roc", "macd", "adx", "donchian", "volume_z", "vol_short", "vol_long", "vol_ratio", "regime"]
+        },
+        {
+          "id": "branches",
+          "tone": "stage",
+          "eyebrow": { "zh": "三路证据", "en": "Three branches" },
+          "title": { "zh": "独立投票，不共享结论", "en": "Independent votes, no shared conclusion" },
+          "body": { "zh": "趋势、动量和突破分别说明自己的方向、止损与测量依据。", "en": "Trend, momentum, and breakout each state direction, stop, and measurements separately." },
+          "nodes": ["trend_vote", "momentum_vote", "breakout_vote"]
+        },
+        {
+          "id": "consensus",
+          "tone": "gate",
+          "eyebrow": { "zh": "门 1", "en": "Gate 1" },
+          "title": { "zh": "至少两票同向", "en": "At least two votes agree" },
+          "body": { "zh": "每一票和当前持仓意图写入共识信封；失去共识会产生平仓意图。", "en": "Every vote and position intent enters the consensus envelope; lost consensus creates a flat intent." },
+          "nodes": ["consensus"]
+        },
+        {
+          "id": "proof",
+          "tone": "gate",
+          "eyebrow": { "zh": "门 2", "en": "Gate 2" },
+          "title": { "zh": "证据法定人数", "en": "Evidence quorum" },
+          "body": { "zh": "数据完整性、票数与 ADX、动量、波动、成交量测量被封装为权威回放证据。", "en": "Integrity, votes, ADX, momentum, volatility, and volume become the authoritative replay record." },
+          "nodes": ["quorum"]
+        },
+        {
+          "id": "stress",
+          "tone": "risk",
+          "eyebrow": { "zh": "否决", "en": "Veto" },
+          "title": { "zh": "波动突然升温则拒绝入场", "en": "Reject entries during volatility stress" },
+          "body": { "zh": "短窗波动超过长窗基线 1.8 倍时，只否决新入场，不伪造反向信号。", "en": "When short volatility exceeds 1.8× its baseline, new entries are vetoed without inventing an opposite signal." },
+          "nodes": ["vol_veto"]
+        },
+        {
+          "id": "risk",
+          "tone": "risk",
+          "eyebrow": { "zh": "门 3", "en": "Gate 3" },
+          "title": { "zh": "小额风险预算与 RiskGate 盖章", "en": "Small risk budget and RiskGate stamp" },
+          "body": { "zh": "单次风险预算为权益的 0.5%，名义杠杆不超过 1 倍，并强制止损。", "en": "Risk budget is 0.5% of equity, nominal leverage is capped at 1×, and a stop is mandatory." },
+          "nodes": ["sizer", "risk"]
+        },
+        {
+          "id": "paper",
+          "tone": "exec",
+          "eyebrow": { "zh": "Paper-live", "en": "Paper-live" },
+          "title": { "zh": "只进入纸上经纪商", "en": "Paper broker only" },
+          "body": { "zh": "只有 RiskGate 盖章的差量订单能进入模拟执行；不连接真实交易账户。", "en": "Only RiskGate-stamped delta orders reach simulated execution; no live trading account is connected." },
+          "nodes": ["exec"]
+        }
+      ],
+      "sidecars": [
+        {
+          "id": "portfolio_halt",
+          "tone": "fail",
+          "title": { "zh": "组合回撤熔断", "en": "Portfolio drawdown halt" },
+          "body": { "zh": "独立于信号路径监控 10% 回撤并停止 Paper broker。", "en": "Independently halts the paper broker at a 10% drawdown." },
+          "nodes": ["kill"]
+        }
+      ],
+      "invariant": {
+        "zh": "复杂不等于可信：任何回测结论仍必须经过样本外、成本、滑点、稳定性和多重检验审计。",
+        "en": "Complex does not mean credible: every backtest conclusion still requires out-of-sample, cost, slippage, stability, and multiple-testing review."
+      }
+    }
+  }
+}

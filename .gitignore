@@ -1,0 +1,57 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache*/
+.hypothesis/
+.tmp_pytest*/
+
+# Local runtime state and generated datasets
+data/
+backend/data/
+backend/live_session-*.sqlite*
+backend/tmp_live_debug*/
+runs/
+runs_real/
+blueprints/user/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.bak
+*.log
+
+# Secrets and machine-local configuration
+.env
+.env.*
+!.env.example
+.claude/
+.impeccable/
+.playwright-cli/
+.superpowers/
+
+# Frontend build output
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/*.tsbuildinfo
+
+# Local output, archives and private design/experiment artifacts
+output/
+archives/
+tmp/
+DESIGN.md
+PRODUCT.md
+*.zip
+*.pptx
+*.mp4
+*.webm
+
+# Public docs are intentionally limited to README media.
+docs/*
+!docs/assets/
+docs/assets/*
+!docs/assets/alphaloom-logo-primary.png
+!docs/assets/readme-dev-*.png
+!docs/assets/readme-development-tour*.gif

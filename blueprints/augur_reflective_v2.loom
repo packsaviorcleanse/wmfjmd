@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "id": "augur_reflective_v2",
+  "name": "Augur · Reflective_v2 (regime×direction calibration)",
+  "nodes": [
+    {
+      "id": "feed",
+      "type": "candle_feed",
+      "params": {
+        "inst": "SOL-USDT-SWAP",
+        "bar": "5m"
+      }
+    },
+    {
+      "id": "ema",
+      "type": "ema",
+      "params": {
+        "period": 20
+      }
+    },
+    {
+      "id": "atr",
+      "type": "atr",
+      "params": {
+        "period": 14
+      }
+    },
+    {
+      "id": "calib",
+      "type": "calibration_retrieve",
+      "params": {
+        "min_samples": 5,
+        "db_path": "data/augur_reflective_v2_xp.sqlite"
+      }
+    },
+    {
+      "id": "pa",
+      "type": "pa_agent",
+      "params": {
+        "stance": "conservative",
+        "context_bars": 100,
+        "use_experience": true
+      }
+    },
+    {
+      "id": "sizer",
+      "type": "position_sizer",
+      "params": {
+        "risk_pct": 0.02,
+        "mode": "full"
+      }
+    },
+    {
+      "id": "risk",
+      "type": "risk_gate",
+      "params": {
+        "max_qty": 0,
+        "max_leverage": 1.0,
+        "require_stop": true
+      }
+    },
+    {
+      "id": "exec",
+      "type": "execute_order",
+      "params": {}
+    },
+    {
+      "id": "kill",
+      "type": "kill_switch",
+      "params": {
+        "max_drawdown_pct": 0.25
+      }
+    },
+    {
+      "id": "pred_ref",
+      "type": "prediction_reflector",
+      "params": {
+        "atr_mult": 0.2
+      }
+    },
+    {
+      "id": "xp_write",
+      "type": "experience_write",
+      "params": {
+        "db_path": "data/augur_reflective_v2_xp.sqlite"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "feed.out",
+      "to": "ema.candle"
+    },
+    {
+      "from": "feed.out",
+      "to": "atr.candle"
+    },
+    {
+      "from": "feed.out",
+      "to": "pa.candle"
+    },
+    {
+      "from": "ema.value",
+      "to": "pa.ema"
+    },
+    {
+      "from": "atr.value",
+      "to": "pa.atr"
+    },
+    {
+      "from": "feed.out",
+      "to": "calib.candle"
+    },
+    {
+      "from": "ema.value",
+      "to": "calib.ema"
+    },
+    {
+      "from": "atr.value",
+      "to": "calib.atr"
+    },
+    {
+      "from": "calib.lessons",
+      "to": "pa.lessons"
+    },
+    {
+      "from": "pa.signal",
+      "to": "sizer.signal"
+    },
+    {
+      "from": "feed.out",
+      "to": "sizer.candle"
+    },
+    {
+      "from": "sizer.sized",
+      "to": "risk.signal"
+    },
+    {
+      "from": "risk.stamped",
+      "to": "exec.signal"
+    },
+    {
+      "from": "feed.out",
+      "to": "kill.candle"
+    },
+    {
+      "from": "pa.signal",
+      "to": "pred_ref.signal"
+    },
+    {
+      "from": "feed.out",
+      "to": "pred_ref.candle"
+    },
+    {
+      "from": "ema.value",
+      "to": "pred_ref.ema"
+    },
+    {
+      "from": "atr.value",
+      "to": "pred_ref.atr"
+    },
+    {
+      "from": "pred_ref.verdict",
+      "to": "xp_write.verdict"
+    }
+  ],
+  "meta": {
+    "preset": true,
+    "description_zh": "Augur + 预测反思闭环（v2 校准）：下一根方向预测被检验对错，按 市场状态桶×预测方向 聚合历史命中率，Augur 读到统计校准而非零散轶事以自我修正。",
+    "run_defaults": {
+      "inst": "SOL-USDT-SWAP",
+      "bar": "5m"
+    },
+    "gateProtocol": {
+      "title": {
+        "en": "PA_Agent price-action protocol",
+        "zh": "PA_Agent 价格行为协议"
+      },
+      "subtitle": {
+        "en": "Al Brooks two-stage: market diagnosis, strategy routing, binary decision + future expectation, then RiskGate and execution.",
+        "zh": "Al Brooks 两阶段：市场诊断、策略路由、二元决策 + 未来走势预期，再进入 RiskGate 与执行。"
+      },
+      "evidence": {
+        "en": "candles + EMA20 + ATR14 + Al Brooks price-action knowledge",
+        "zh": "K线 + EMA20 + ATR14 + Al Brooks 价格行为知识"
+      },
+      "steps": [
+        {
+          "id": "inputs",
+          "tone": "data",
+          "eyebrow": {
+            "en": "Inputs",
+            "zh": "输入"
+          },
+          "title": {
+            "en": "Market context",
+            "zh": "市场上下文"
+          },
+          "body": {
+            "en": "candle window plus EMA20 and ATR14 are prepared for price-action reading; the experience store is ACTIVE in CALIBRATION mode — Augur retrieves an aggregated regime×predicted-direction hit-rate (not raw lessons) and reads it in the Stage-2 prompt (use_experience=true).",
+            "zh": "先准备 K 线窗口与 EMA20/ATR14 供价格行为解读；经验库以校准模式启用——Augur 检索按 市场状态桶×预测方向 聚合的历史命中率（而非零散原始教训），注入阶段二 prompt（use_experience=true）。"
+          },
+          "nodes": [
+            "feed",
+            "ema",
+            "atr",
+            "calib"
+          ]
+        },
+        {
+          "id": "stage1",
+          "tone": "stage",
+          "eyebrow": {
+            "en": "Stage 1",
+            "zh": "阶段一"
+          },
+          "title": {
+            "en": "Market diagnosis",
+            "zh": "市场诊断"
+          },
+          "body": {
+            "en": "a deterministic K-line geometry table is computed first (authoritative bar_type, not overridable), then the LLM places the market on the 8-state cycle spectrum with direction and confidence",
+            "zh": "程序先确定性算出 K 线几何特征表（bar_type 以表为准，模型不得覆盖），LLM 再把市场定位到 8 态周期频谱，给出方向与置信度"
+          },
+          "nodes": [
+            "pa"
+          ]
+        },
+        {
+          "id": "stage2",
+          "tone": "stage",
+          "eyebrow": {
+            "en": "Stage 2",
+            "zh": "阶段二"
+          },
+          "title": {
+            "en": "Binary decision + expectation",
+            "zh": "二元决策 + 未来预期"
+          },
+          "body": {
+            "en": "routed strategy knowledge drives the trade decision and next-bar / next-cycle expectation",
+            "zh": "路由到的策略知识驱动交易决策与下一根/下一周期预期"
+          },
+          "nodes": [
+            "pa"
+          ]
+        },
+        {
+          "id": "sizing",
+          "tone": "stage",
+          "eyebrow": {
+            "en": "Sizing",
+            "zh": "仓位"
+          },
+          "title": {
+            "en": "Position sizing",
+            "zh": "仓位计算"
+          },
+          "body": {
+            "en": "the decision is converted into a risk-aware sized intent",
+            "zh": "决策被转换为带风险控制的仓位意图"
+          },
+          "nodes": [
+            "sizer"
+          ]
+        },
+        {
+          "id": "risk_gate",
+          "tone": "risk",
+          "eyebrow": {
+            "en": "Gate",
+            "zh": "门"
+          },
+          "title": {
+            "en": "RiskGate stamp",
+            "zh": "RiskGate 盖章"
+          },
+          "body": {
+            "en": "stop, quantity and exposure constraints are enforced before execution",
+            "zh": "执行前强制检查止损、数量和敞口约束"
+          },
+          "nodes": [
+            "risk"
+          ]
+        },
+        {
+          "id": "runtime",
+          "tone": "exec",
+          "eyebrow": {
+            "en": "Runtime",
+            "zh": "运行时"
+          },
+          "title": {
+            "en": "Execute / simulate",
+            "zh": "执行 / 模拟"
+          },
+          "body": {
+            "en": "only stamped orders reach the paper broker (next-bar-open fills)",
+            "zh": "只有盖章订单能进入纸上经纪商（次 bar 开盘成交）"
+          },
+          "nodes": [
+            "exec"
+          ]
+        },
+        {
+          "id": "reflection",
+          "title": {
+            "en": "Prediction reflection",
+            "zh": "预测反思"
+          },
+          "body": {
+            "en": "each bar's next-bar prediction is scored against what actually happened (direction vs a 0.2×ATR threshold); pred_hit/pred_miss is written to the experience store keyed by the regime at prediction time — closing the learning loop back into Augur's Stage-2 context.",
+            "zh": "每根棒的下一根方向预测被实际走势检验（方向 vs 0.2×ATR 门槛）；pred_hit/pred_miss 按预测发出时的市场状态桶写进经验库——把学习闭环接回 Augur 的阶段二上下文。"
+          },
+          "nodes": [
+            "pred_ref",
+            "xp_write"
+          ]
+        }
+      ],
+      "sidecars": [
+        {
+          "id": "kill_switch",
+          "tone": "fail",
+          "title": {
+            "en": "Portfolio kill switch",
+            "zh": "组合熔断"
+          },
+          "body": {
+            "en": "drawdown guard can halt trading independent of the LLM path",
+            "zh": "回撤保护可独立于 LLM 路径停止交易"
+          },
+          "nodes": [
+            "kill"
+          ]
+        }
+      ],
+      "invariant": {
+        "en": "The LLM decision cannot execute until it passes position sizing and RiskGate stamping; order_type (limit/breakout/market) is advisory — fills always go through the paper broker.",
+        "zh": "LLM 决策必须先经过仓位计算和 RiskGate 盖章才能执行；order_type（限价/突破/市价）仅信息性——成交始终走纸上经纪商。"
+      }
+    }
+  }
+}
